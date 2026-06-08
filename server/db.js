@@ -1,8 +1,22 @@
 import pg from 'pg';
 
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) {
+  // Fail loudly: without this, pg silently defaults to localhost:5432, which on
+  // Railway surfaces as a confusing ECONNREFUSED ::1:5432 far from the cause.
+  throw new Error(
+    'DATABASE_URL is not set. On Railway, reference the Postgres plugin in the ' +
+    'app service Variables (e.g. DATABASE_URL=${{Postgres.DATABASE_URL}}).'
+  );
+}
+
+// Use SSL only for external/public connections. Local Postgres and Railway's
+// private network (*.railway.internal) don't use SSL.
+const isLocal = /localhost|127\.0\.0\.1|::1|\.railway\.internal/.test(connectionString);
+
 export const pool = new pg.Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_URL?.includes('localhost') ? false : { rejectUnauthorized: false },
+  connectionString,
+  ssl: isLocal ? false : { rejectUnauthorized: false },
 });
 
 export async function initSchema() {
