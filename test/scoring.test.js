@@ -53,3 +53,17 @@ test('dayNumber clamps to 21 max', () => {
 test('dayNumber clamps to 1 min before start', () => {
   assert.equal(dayNumber('2026-06-08', '2026-06-01'), 1);
 });
+
+test('dayNumber returns 21 on the exact last day', () => {
+  assert.equal(dayNumber('2026-06-08', '2026-06-28'), 21);
+});
+
+test('calculateScore throws on unknown hardestMetric', () => {
+  const log = Object.fromEntries(METRICS.map(m => [m, true]));
+  assert.throws(() => calculateScore(log, 'dancing'), /Unknown hardestMetric/);
+});
+
+test('calculateScore allows null hardestMetric (no bonus)', () => {
+  const log = Object.fromEntries(METRICS.map(m => [m, true]));
+  assert.equal(calculateScore(log, null), 9);
+});

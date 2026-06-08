@@ -2,6 +2,9 @@ export const METRICS = ['sleep','water','protein','veggies','carbs','sugar','oil
 export const MAX_DAILY_SCORE = 10;
 
 export function calculateScore(log, hardestMetric) {
+  if (hardestMetric != null && !METRICS.includes(hardestMetric)) {
+    throw new Error(`Unknown hardestMetric: ${hardestMetric}`);
+  }
   return METRICS.reduce((total, metric) => {
     if (!log[metric]) return total;
     return total + (metric === hardestMetric ? 2 : 1);
