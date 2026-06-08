@@ -103,8 +103,12 @@ export function makeRouter() {
   return router;
 }
 
-// pg returns DATE columns as JS Date objects; normalize to 'YYYY-MM-DD'.
+// pg returns DATE columns as JS Date objects at local midnight; format from
+// local components so we don't shift the day via UTC conversion.
 function toDateStr(d) {
   if (typeof d === 'string') return d.slice(0, 10);
-  return d.toISOString().slice(0, 10);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
 }

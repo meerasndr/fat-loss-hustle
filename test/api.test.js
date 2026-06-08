@@ -1,19 +1,25 @@
-import { test, before, beforeEach } from 'node:test';
+import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import { pool, initSchema } from '../server/db.js';
 import { makeRouter } from '../server/routes.js';
 
 let baseUrl;
+let server;
 
 before(async () => {
   await initSchema();
   const app = express();
   app.use(express.json());
   app.use('/api', makeRouter());
-  const server = app.listen(0);
+  server = app.listen(0);
   await new Promise(r => server.on('listening', r));
   baseUrl = `http://localhost:${server.address().port}`;
+});
+
+after(async () => {
+  await new Promise(r => server.close(r));
+  await pool.end();
 });
 
 beforeEach(async () => {
