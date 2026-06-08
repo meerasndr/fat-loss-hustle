@@ -1,11 +1,18 @@
 import express from 'express';
 import { pool } from './db.js';
-import { METRICS, calculateScore, dayNumber } from './scoring.js';
+import { METRICS, MAX_DAILY_SCORE, calculateScore, dayNumber } from './scoring.js';
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+// Wrap an async handler so a rejected promise is forwarded to Express's error
+// middleware instead of becoming an unhandled rejection (which would crash the
+// single shared process).
+const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 
 export function makeRouter() {
   const router = express.Router();
 
-  router.post('/participants', async (req, res) => {
+  router.post('/participants', wrap(async (req, res) => {
     const { name, hardestMetric } = req.body;
     if (!name || typeof name !== 'string' || !METRICS.includes(hardestMetric)) {
       return res.status(400).json({ error: 'Invalid name or hardestMetric' });
@@ -21,18 +28,18 @@ export function makeRouter() {
       if (err.code === '23505') return res.status(409).json({ error: 'Name already taken' });
       throw err;
     }
-  });
+  }));
 
-  router.get('/participants', async (_req, res) => {
+  router.get('/participants', wrap(async (_req, res) => {
     const { rows } = await pool.query(
       'SELECT id, name, hardest_metric FROM participants ORDER BY name ASC'
     );
     res.json(rows.map(p => ({ id: p.id, name: p.name, hardestMetric: p.hardest_metric })));
-  });
+  }));
 
-  router.post('/logs', async (req, res) => {
+  router.post('/logs', wrap(async (req, res) => {
     const { participantId, logDate } = req.body;
-    if (!participantId || !/^\d{4}-\d{2}-\d{2}$/.test(logDate || '')) {
+    if (!participantId || !DATE_RE.test(logDate || '')) {
       return res.status(400).json({ error: 'Invalid participantId or logDate' });
     }
     const vals = METRICS.map(m => Boolean(req.body[m]));
@@ -53,23 +60,26 @@ export function makeRouter() {
       if (err.code === '23503') return res.status(400).json({ error: 'Unknown participant' });
       throw err;
     }
-  });
+  }));
 
-  router.get('/logs/today', async (req, res) => {
+  router.get('/logs/today', wrap(async (req, res) => {
     const today = req.query.today;
+    if (!DATE_RE.test(today || '')) {
+      return res.status(400).json({ error: 'Invalid today date' });
+    }
     const { rows } = await pool.query('SELECT * FROM daily_logs WHERE log_date = $1', [today]);
     res.json(rows);
-  });
+  }));
 
-  router.get('/logs/all', async (_req, res) => {
-    const { rows } = await pool.query('SELECT * FROM daily_logs');
-    res.json(rows);
-  });
-
-  router.get('/leaderboard', async (req, res) => {
+  router.get('/leaderboard', wrap(async (req, res) => {
     const today = req.query.today;
     const startDate = process.env.CHALLENGE_START_DATE;
-    const day = dayNumber(startDate, today);
+    if (!DATE_RE.test(today || '')) {
+      return res.status(400).json({ error: 'Invalid today date' });
+    }
+    // Fall back to day 1 if CHALLENGE_START_DATE is unset, so a forgotten env
+    // var degrades gracefully instead of rendering "Day NaN".
+    const day = DATE_RE.test(startDate || '') ? dayNumber(startDate, today) : 1;
 
     const { rows: participants } = await pool.query(
       'SELECT id, name, hardest_metric FROM participants ORDER BY name ASC'
@@ -93,12 +103,12 @@ export function makeRouter() {
 
     res.json({
       dayNumber: day,
-      maxDaily: 10,
-      overallMax: day * 10,
+      maxDaily: MAX_DAILY_SCORE,
+      overallMax: day * MAX_DAILY_SCORE,
       today,
       participants: result,
     });
-  });
+  }));
 
   return router;
 }

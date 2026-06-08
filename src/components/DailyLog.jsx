@@ -8,6 +8,7 @@ export default function DailyLog({ participant, onSubmitted }) {
   const today = todayStr();
   const empty = Object.fromEntries(METRIC_LIST.map(m => [m.key, false]));
   const [values, setValues] = useState(empty);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -26,8 +27,15 @@ export default function DailyLog({ participant, onSubmitted }) {
   }
 
   async function submit() {
-    await submitLog({ participantId: participant.id, logDate: today, ...values });
-    onSubmitted();
+    setError('');
+    const res = await submitLog({ participantId: participant.id, logDate: today, ...values });
+    // submitLog returns the saved row on success, an {error} object on a 4xx,
+    // or null on a 401 (which triggers a reload). Only advance on real success.
+    if (res && res.id) {
+      onSubmitted();
+    } else if (res) {
+      setError(res.error || 'Could not save — please try again');
+    }
   }
 
   return (
@@ -43,6 +51,7 @@ export default function DailyLog({ participant, onSubmitted }) {
           </label>
         );
       })}
+      {error && <div className="error">{error}</div>}
       <button className="submit" onClick={submit}>Save today's log</button>
     </div>
   );

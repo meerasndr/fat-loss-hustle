@@ -88,3 +88,15 @@ test('leaderboard computes today score with 2x bonus', async () => {
   assert.equal(row.todayScore, 3); // protein(2) + water(1)
   assert.equal(body.dayNumber, 1);
 });
+
+test('leaderboard rejects missing/invalid today date with 400', async () => {
+  const { status } = await get('/api/leaderboard');
+  assert.equal(status, 400);
+  const { status: bad } = await get('/api/leaderboard?today=notadate');
+  assert.equal(bad, 400);
+});
+
+test('logs/today rejects invalid date with 400', async () => {
+  const { status } = await get('/api/logs/today?today=06-08-2026');
+  assert.equal(status, 400);
+});

@@ -12,13 +12,13 @@ export default function PasswordGate({ children }) {
 
   async function submit(e) {
     e.preventDefault();
-    localStorage.setItem('challengePassword', value);
+    // Validate before persisting, so an unvalidated password never lands in
+    // localStorage.
     const res = await fetch('/api/participants', { headers: { 'x-challenge-password': value } });
     if (res.ok) {
       setPassword(value);
       setAuthed(true);
     } else {
-      localStorage.removeItem('challengePassword');
       setError(true);
       setTimeout(() => setError(false), 600);
     }
